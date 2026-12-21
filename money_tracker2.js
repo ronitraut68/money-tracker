@@ -24,7 +24,6 @@
       const sign = t.type === 'Income' ? '+' : t.type === 'Expense' ? '-' : '';
       let meta = t.account + (t.date ? ' · ' + t.date : '');
       if(t.type === 'Transfer') meta = (t.account + ' → ' + t.toAccount) + (t.date ? ' · ' + t.date : '');
-      if(t.type === 'Income' && t.incomeSource) meta = MT.sourceLabel(t.incomeSource) + ' · ' + meta;
       if(t.note) meta += ' · ' + t.note;
       return '<div class="txn">' +
         '<div class="txn-left">' +
@@ -35,7 +34,7 @@
           '</div>' +
         '</div>' +
         '<div style="display:flex;align-items:center">' +
-          '<div class="txn-amt ' + t.type.toLowerCase() + '">' + sign + MT.amtDisplay(t) + '</div>' +
+          '<div class="txn-amt ' + t.type.toLowerCase() + '">' + sign + MT.fmt(Number(t.amount)||0) + '</div>' +
           '<button class="txn-edit" data-id="' + t.id + '">✎</button>' +
           '<button class="txn-del" data-id="' + t.id + '">✕</button>' +
         '</div>' +
@@ -114,72 +113,42 @@
   };
 
   MT.renderIncome = function(){
-    const bySource = {Personal:0, Shop:0, Online:0, Other:0};
     const byCat = {};
     let total = 0;
     MT.txns.forEach(t => {
       if(t.type === 'Income'){
         const a = Number(t.amount)||0;
         total += a;
-        const src = t.incomeSource || 'Personal';
-        if(bySource[src] !== undefined) bySource[src] += a;
         byCat[t.category] = (byCat[t.category]||0) + a;
       }
     });
 
-    const srcLabels = {Personal:'💼 Personal', Shop:'🏪 Shop (Father)', Online:'📱 Online Payment', Other:'💵 Other'};
-    const srcColors = {Personal:'#3b82f6', Shop:'#f59e0b', Online:'#10b981', Other:'#8b5cf6'};
     const chart = document.getElementById('incomeChart');
-    const entries = Object.entries(bySource).filter(e => e[1] > 0).sort((a,b) => b[1]-a[1]);
+    const entries = Object.entries(byCat).sort((a,b) => b[1]-a[1]);
     if(entries.length === 0){
       chart.innerHTML = '<div class="empty">No income yet.</div>';
     } else {
-      chart.innerHTML = entries.map(e => {
+      const colors = ['#3b82f6','#8b5cf6','#ec4899','#f59e0b','#10b981','#ef4444','#06b6d4','#84cc16','#f97316','#6366f1'];
+      chart.innerHTML = entries.map((e,i) => {
         const pct = total > 0 ? (e[1]/total)*100 : 0;
         return '<div class="chart-row">' +
-          '<div class="chart-label">' + srcLabels[e[0]] + '</div>' +
-          '<div class="chart-bar-bg"><div class="chart-bar" style="width:' + pct.toFixed(1) + '%;background:' + srcColors[e[0]] + '"></div></div>' +
+          '<div class="chart-label">' + MT.esc(e[0]) + '</div>' +
+          '<div class="chart-bar-bg"><div class="chart-bar" style="width:' + pct.toFixed(1) + '%;background:' + colors[i%colors.length] + '"></div></div>' +
           '<div class="chart-val">' + MT.fmt(e[1]) + '</div>' +
         '</div>';
       }).join('');
     }
 
-    const catEntries = Object.entries(byCat).sort((a,b) => b[1]-a[1]);
     const catList = document.getElementById('incomeCatList');
-    if(catEntries.length === 0){
+    if(entries.length === 0){
       catList.innerHTML = '<div class="empty">No income yet.</div>';
     } else {
-      catList.innerHTML = catEntries.map(e =>
+      catList.innerHTML = entries.map(e =>
         '<div class="txn">' +
           '<div class="txn-info"><div class="txn-cat">' + MT.esc(e[0]) + '</div></div>' +
           '<div class="txn-amt income">' + MT.fmt(e[1]) + '</div>' +
         '</div>'
       ).join('');
-    }
-
-    const m = MT.monthStr();
-    let shopInc = 0, shopExp = 0;
-    MT.txns.forEach(t => {
-      if((t.date||'').slice(0,7) !== m) return;
-      const a = Number(t.amount)||0;
-      if(t.type === 'Income' && t.incomeSource === 'Shop') shopInc += a;
-      if(t.type === 'Expense' && t.shopExpense) shopExp += a;
-    });
-    const sp = document.getElementById('shopProfit');
-    if(sp){
-      const profit = shopInc - shopExp;
-      sp.innerHTML = '<div class="txn">' +
-        '<div class="txn-info"><div class="txn-cat">Shop Income</div></div>' +
-        '<div class="txn-amt income">' + MT.fmt(shopInc) + '</div>' +
-      '</div>' +
-      '<div class="txn">' +
-        '<div class="txn-info"><div class="txn-cat">Shop Expenses</div></div>' +
-        '<div class="txn-amt expense">' + MT.fmt(shopExp) + '</div>' +
-      '</div>' +
-      '<div class="txn">' +
-        '<div class="txn-info"><div class="txn-cat" style="color:#f8fafc">Profit</div></div>' +
-        '<div class="txn-amt ' + (profit >= 0 ? 'income' : 'expense') + '">' + MT.fmt(profit) + '</div>' +
-      '</div>';
     }
   };
 
@@ -279,7 +248,6 @@
     const catSel = document.getElementById('inpCategory');
     catSel.innerHTML = MT.CATEGORIES[type].map(c => '<option>' + c + '</option>').join('');
     document.getElementById('toAccountField').classList.toggle('show', type === 'Transfer');
-    document.getElementById('incomeSourceField').style.display = type === 'Income' ? 'block' : 'none';
   };
 
   MT.openModal = function(){
@@ -300,7 +268,6 @@
     document.getElementById('inpNote').value = t.note || '';
     document.getElementById('inpAccount').value = t.account;
     MT.setType(t.type);
-    if(t.type === 'Income' && t.incomeSource) document.getElementById('inpIncomeSource').value = t.incomeSource;
     if(t.type === 'Transfer' && t.toAccount) document.getElementById('inpToAccount').value = t.toAccount;
     if(t.type !== 'Transfer') document.getElementById('inpCategory').value = t.category;
     document.getElementById('modalOverlay').classList.add('open');
@@ -315,13 +282,10 @@
     if(!amount || amount <= 0){ alert('Enter a valid amount'); return; }
     const cat = document.getElementById('inpCategory').value;
     const acc = document.getElementById('inpAccount').value;
-    let toAcc = null, incomeSource = null;
+    let toAcc = null;
     if(MT.currentType === 'Transfer'){
       toAcc = document.getElementById('inpToAccount').value;
       if(toAcc === acc){ alert('From and To account must be different'); return; }
-    }
-    if(MT.currentType === 'Income'){
-      incomeSource = document.getElementById('inpIncomeSource').value;
     }
     const t = {
       id: MT.editingId || Date.now(),
@@ -330,7 +294,6 @@
       category: MT.currentType === 'Transfer' ? 'Transfer' : cat,
       account: acc,
       toAccount: toAcc,
-      incomeSource: incomeSource,
       date: document.getElementById('inpDate').value || MT.todayStr(),
       note: document.getElementById('inpNote').value.trim()
     };

@@ -49,10 +49,8 @@
     <div class="balance-amount" id="netWorth">Rs 0</div>
     <div class="accounts">
       <div class="acc-item"><div class="name">Cash</div><div class="val" id="balCash">0</div></div>
-      <div class="acc-item"><div class="name">Bank</div><div class="val" id="balBank">0</div></div>
-      <div class="acc-item"><div class="name">eSewa</div><div class="val" id="balEsewa">0</div></div>
+      <div class="acc-item"><div class="name">Online</div><div class="val" id="balOnline">0</div></div>
       <div class="acc-item"><div class="name">Savings</div><div class="val" id="balSavings">0</div></div>
-      <div class="acc-item" style="grid-column:span 2"><div class="name">Binance (USD)</div><div class="val" id="balBinance">$0</div></div>
     </div>
   </div>
 
@@ -61,16 +59,6 @@
     <div class="stat"><div class="lbl">Expenses</div><div class="num red" id="totalExpense">Rs 0</div></div>
     <div class="stat"><div class="lbl">Saved</div><div class="num green" id="netSaved">Rs 0</div></div>
     <div class="stat"><div class="lbl">Savings Rate</div><div class="num" id="savingsRate">0%</div></div>
-  </div>
-
-  <div class="card" style="margin-top:12px">
-    <div class="section-title">Income Breakdown</div>
-    <div class="income-breakdown">
-      <div class="ib"><div class="lbl">💼 Personal</div><div class="val" id="incPersonal">Rs 0</div></div>
-      <div class="ib"><div class="lbl">🏪 Shop (Father)</div><div class="val" id="incShop">Rs 0</div></div>
-      <div class="ib"><div class="lbl">📱 Online Payments</div><div class="val" id="incOnline">Rs 0</div></div>
-      <div class="ib"><div class="lbl">💵 Other</div><div class="val" id="incOther">Rs 0</div></div>
-    </div>
   </div>
 
   <div class="tabs" style="margin-top:16px">
@@ -95,7 +83,7 @@
         </select>
         <select class="filter-select" id="filterAccount">
           <option value="">All Accounts</option>
-          <option>Cash</option><option>Bank</option><option>eSewa</option><option>Savings</option><option>Binance</option>
+          <option>Cash</option><option>Online</option><option>Savings</option>
         </select>
       </div>
       <div class="section-title">Transactions</div>
@@ -118,10 +106,6 @@
     <div class="card">
       <div class="section-title">Income by Source</div>
       <div class="chart-wrap" id="incomeChart"></div>
-    </div>
-    <div class="card">
-      <div class="section-title">Shop Profit (This Month)</div>
-      <div id="shopProfit"></div>
     </div>
     <div class="card">
       <div class="section-title">Income by Category</div>
@@ -194,34 +178,19 @@
       <div class="type-btn transfer" data-type="Transfer">Transfer</div>
     </div>
     <div class="field"><label>Amount</label><input type="number" id="inpAmount" inputmode="decimal" placeholder="0"></div>
-
-    <div class="field" id="incomeSourceField" style="display:none">
-      <label>Income Source</label>
-      <select id="inpIncomeSource">
-        <option value="Personal">💼 Personal</option>
-        <option value="Shop">🏪 Shop (Father's Shop)</option>
-        <option value="Online">📱 Online Payment (from others)</option>
-        <option value="Other">💵 Other</option>
-      </select>
-    </div>
-
     <div class="field" id="categoryField"><label>Category</label><select id="inpCategory"></select></div>
     <div class="field"><label>Account</label>
       <select id="inpAccount">
         <option>Cash</option>
-        <option>Bank</option>
-        <option>eSewa</option>
+        <option>Online</option>
         <option>Savings</option>
-        <option>Binance</option>
       </select>
     </div>
     <div class="field to-account" id="toAccountField"><label>To Account</label>
       <select id="inpToAccount">
         <option>Cash</option>
-        <option>Bank</option>
-        <option>eSewa</option>
+        <option>Online</option>
         <option>Savings</option>
-        <option>Binance</option>
       </select>
     </div>
     <div class="field"><label>Date</label><input type="date" id="inpDate"></div>

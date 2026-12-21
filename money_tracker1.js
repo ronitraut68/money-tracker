@@ -9,7 +9,6 @@
   };
 
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-  const auth = firebase.auth();
   const db = firebase.firestore();
 
   const CATEGORIES = {
@@ -29,7 +28,6 @@
   MT.user = null;
 
   MT.fmt = function(n){ return 'Rs ' + Math.round(n).toLocaleString('en-IN'); };
-  MT.fmtUsd = function(n){ return '$' + (Math.round(n*100)/100).toLocaleString('en-US'); };
   MT.todayStr = function(){
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -37,14 +35,6 @@
   MT.monthStr = function(){ return MT.todayStr().slice(0,7); };
   MT.esc = function(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-  };
-  MT.sourceLabel = function(s){
-    return {Personal:'💼 Personal', Shop:'🏪 Shop', Online:'📱 Online Payment', Other:'💵 Other'}[s] || s;
-  };
-  MT.isBinance = function(t){ return t.account === 'Binance' || t.toAccount === 'Binance'; };
-  MT.amtDisplay = function(t){
-    const a = Number(t.amount)||0;
-    return MT.isBinance(t) ? MT.fmtUsd(a) : MT.fmt(a);
   };
 
   MT.load = async function(){
@@ -73,7 +63,7 @@
   };
 
   MT.calcBalances = function(){
-    const bal = {Cash:0, Bank:0, eSewa:0, Savings:0, Binance:0};
+    const bal = {Cash:0, Online:0, Savings:0};
     MT.txns.forEach(t => {
       const amt = Number(t.amount) || 0;
       if(t.type === 'Income'){
@@ -91,28 +81,21 @@
   MT.render = function(){
     if(!document.getElementById('netWorth')) return;
     const bal = MT.calcBalances();
-    const net = bal.Cash + bal.Bank + bal.eSewa + bal.Savings + bal.Binance;
+    const net = bal.Cash + bal.Online + bal.Savings;
     document.getElementById('netWorth').textContent = MT.fmt(net);
     document.getElementById('netWorth').className = 'balance-amount ' + (net >= 0 ? 'positive' : 'negative');
     document.getElementById('balCash').textContent = MT.fmt(bal.Cash);
-    document.getElementById('balBank').textContent = MT.fmt(bal.Bank);
-    document.getElementById('balEsewa').textContent = MT.fmt(bal.eSewa);
+    document.getElementById('balOnline').textContent = MT.fmt(bal.Online);
     document.getElementById('balSavings').textContent = MT.fmt(bal.Savings);
-    document.getElementById('balBinance').textContent = MT.fmtUsd(bal.Binance);
-    const vals = [bal.Cash, bal.Bank, bal.eSewa, bal.Savings, bal.Binance];
-    ['balCash','balBank','balEsewa','balSavings','balBinance'].forEach((id,i)=>{
+    const vals = [bal.Cash, bal.Online, bal.Savings];
+    ['balCash','balOnline','balSavings'].forEach((id,i)=>{
       document.getElementById(id).className = 'val' + (vals[i] < 0 ? ' neg' : '');
     });
 
     let income = 0, expense = 0;
-    const incBySource = {Personal:0, Shop:0, Online:0, Other:0};
     MT.txns.forEach(t => {
       const a = Number(t.amount)||0;
-      if(t.type === 'Income'){
-        income += a;
-        const src = t.incomeSource || 'Personal';
-        if(incBySource[src] !== undefined) incBySource[src] += a;
-      }
+      if(t.type === 'Income') income += a;
       if(t.type === 'Expense') expense += a;
     });
     document.getElementById('totalIncome').textContent = MT.fmt(income);
@@ -121,11 +104,6 @@
     document.getElementById('netSaved').textContent = MT.fmt(saved);
     document.getElementById('netSaved').className = 'num ' + (saved >= 0 ? 'green' : 'red');
     document.getElementById('savingsRate').textContent = (income > 0 ? Math.round((saved/income)*100) : 0) + '%';
-
-    document.getElementById('incPersonal').textContent = MT.fmt(incBySource.Personal);
-    document.getElementById('incShop').textContent = MT.fmt(incBySource.Shop);
-    document.getElementById('incOnline').textContent = MT.fmt(incBySource.Online);
-    document.getElementById('incOther').textContent = MT.fmt(incBySource.Other);
 
     MT.renderTransactions();
     MT.renderSpending();
