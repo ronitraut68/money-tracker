@@ -1,6 +1,17 @@
 (function(){
   const MT = window.MT;
   const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  function populateCurrencySelect(sel, includeDefault){
+    if(!sel) return;
+    let html = '';
+    if(includeDefault) html += '<option value="">-- Select currency --</option>';
+    MT.CURRENCIES.forEach(c => {
+      html += '<option value="' + c.code + '">' + c.code + ' — ' + c.name + ' (' + c.symbol + ')</option>';
+    });
+    sel.innerHTML = html;
+  }
 
   MT.renderTransactions = function(){
     const list = document.getElementById('txnList');
@@ -138,18 +149,6 @@
         '</div>';
       }).join('');
     }
-
-    const catList = document.getElementById('incomeCatList');
-    if(entries.length === 0){
-      catList.innerHTML = '<div class="empty">No income yet.</div>';
-    } else {
-      catList.innerHTML = entries.map(e =>
-        '<div class="txn">' +
-          '<div class="txn-info"><div class="txn-cat">' + MT.esc(e[0]) + '</div></div>' +
-          '<div class="txn-amt income">' + MT.fmt(e[1]) + '</div>' +
-        '</div>'
-      ).join('');
-    }
   };
 
   MT.renderBudgets = function(){
@@ -222,7 +221,7 @@
             MT.save(); MT.render();
           }
         } else if(act === 'add'){
-          const v = prompt('Add amount to "' + name + '" (Rs):');
+          const v = prompt('Add amount to "' + name + '" (' + MT.getCurrencyObj().symbol + '):');
           if(v !== null && !isNaN(parseFloat(v))){
             MT.goals[name].saved += parseFloat(v);
             MT.save(); MT.render();
@@ -238,6 +237,8 @@
     if(t) t.classList.toggle('on', hasPin);
     const row = document.getElementById('pinManageRow');
     if(row) row.style.display = hasPin ? 'block' : 'none';
+    const sc = document.getElementById('settingsCurrency');
+    if(sc && sc.value !== MT.currency) sc.value = MT.currency;
   };
 
   MT.setType = function(type){
@@ -306,7 +307,7 @@
   };
 
   MT.exportData = function(){
-    const data = { txns: MT.txns, budgets: MT.budgets, goals: MT.goals, exportedAt: new Date().toISOString() };
+    const data = { txns: MT.txns, budgets: MT.budgets, goals: MT.goals, currency: MT.currency, exportedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -325,6 +326,7 @@
         MT.txns = data.txns || [];
         MT.budgets = data.budgets || {};
         MT.goals = data.goals || {};
+        if(data.currency) MT.currency = data.currency;
         MT.save(); MT.render();
         alert('Data imported successfully');
       }catch(err){
@@ -400,6 +402,21 @@
     const fab = document.getElementById('fab');
     const rememberBox = document.getElementById('rememberMe');
 
+    const signupCur = document.getElementById('signupCurrency');
+    const settingsCur = document.getElementById('settingsCurrency');
+    populateCurrencySelect(signupCur, true);
+    populateCurrencySelect(settingsCur, false);
+    if(signupCur) signupCur.value = 'NPR';
+    if(settingsCur) settingsCur.value = 'NPR';
+
+    if(settingsCur){
+      settingsCur.addEventListener('change', () => {
+        MT.currency = settingsCur.value;
+        MT.save();
+        MT.render();
+      });
+    }
+
     async function setAuthPersistence(){
       const remember = rememberBox ? rememberBox.checked : true;
       await auth.setPersistence(
@@ -422,10 +439,22 @@
     document.getElementById('btnSignup').addEventListener('click', async () => {
       const email = document.getElementById('authEmail').value.trim();
       const pass = document.getElementById('authPassword').value;
+      const chosenCur = signupCur ? signupCur.value : '';
       document.getElementById('authError').textContent = '';
+      if(!chosenCur){
+        document.getElementById('authError').textContent = 'Please choose your currency';
+        return;
+      }
       try{
         await setAuthPersistence();
-        await auth.createUserWithEmailAndPassword(email, pass);
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        await db.collection('users').doc(cred.user.uid).set({
+          txns: [],
+          budgets: {},
+          goals: {},
+          currency: chosenCur
+        }, { merge: true });
+        MT.currency = chosenCur;
       }catch(e){ document.getElementById('authError').textContent = e.message; }
     });
 
@@ -443,6 +472,7 @@
         if(ue) ue.textContent = user.email;
 
         await MT.load();
+        if(settingsCur) settingsCur.value = MT.currency;
         MT.showPinPad();
         document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
 

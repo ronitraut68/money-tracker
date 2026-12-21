@@ -15,6 +15,10 @@
     <p>Sign in to sync your data across devices</p>
     <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
     <input type="password" id="authPassword" placeholder="Password (min 6 chars)" autocomplete="current-password">
+    <div class="field" id="currencySignupField">
+      <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:4px;font-weight:600;text-align:left">Currency</label>
+      <select id="signupCurrency" style="width:100%;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;color:#e2e8f0;font-size:15px;outline:none;font-family:inherit"></select>
+    </div>
     <label class="remember-row">
       <input type="checkbox" id="rememberMe" checked>
       <span>Remember me on this device</span>
@@ -45,8 +49,8 @@
   </div>
 
   <div class="card balance-main">
-    <div class="balance-label">Total Net Worth</div>
-    <div class="balance-amount" id="netWorth">Rs 0</div>
+    <div class="balance-label">Total Net Worth <span id="currencyBadge" style="color:#60a5fa"></span></div>
+    <div class="balance-amount" id="netWorth">0</div>
     <div class="accounts">
       <div class="acc-item"><div class="name">Cash</div><div class="val" id="balCash">0</div></div>
       <div class="acc-item"><div class="name">Online</div><div class="val" id="balOnline">0</div></div>
@@ -55,9 +59,9 @@
   </div>
 
   <div class="stat-row">
-    <div class="stat"><div class="lbl">Total Income</div><div class="num green" id="totalIncome">Rs 0</div></div>
-    <div class="stat"><div class="lbl">Expenses</div><div class="num red" id="totalExpense">Rs 0</div></div>
-    <div class="stat"><div class="lbl">Saved</div><div class="num green" id="netSaved">Rs 0</div></div>
+    <div class="stat"><div class="lbl">Total Income</div><div class="num green" id="totalIncome">0</div></div>
+    <div class="stat"><div class="lbl">Expenses</div><div class="num red" id="totalExpense">0</div></div>
+    <div class="stat"><div class="lbl">Saved</div><div class="num green" id="netSaved">0</div></div>
     <div class="stat"><div class="lbl">Savings Rate</div><div class="num" id="savingsRate">0%</div></div>
   </div>
 
@@ -104,12 +108,8 @@
 
   <div id="incomeTab" style="display:none">
     <div class="card">
-      <div class="section-title">Income by Source</div>
-      <div class="chart-wrap" id="incomeChart"></div>
-    </div>
-    <div class="card">
       <div class="section-title">Income by Category</div>
-      <div id="incomeCatList"></div>
+      <div class="chart-wrap" id="incomeChart"></div>
     </div>
   </div>
 
@@ -119,7 +119,7 @@
       <div id="budgetList"></div>
       <div class="add-goal-row" style="margin-top:16px">
         <select id="budgetCatSel" style="flex:1;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px;color:#e2e8f0;font-size:13px;outline:none"></select>
-        <input type="number" id="budgetAmtInp" placeholder="Budget Rs" inputmode="decimal">
+        <input type="number" id="budgetAmtInp" placeholder="Budget" inputmode="decimal">
         <button class="small-btn primary" id="btnSetBudget">Set</button>
       </div>
     </div>
@@ -131,13 +131,20 @@
       <div id="goalsList"></div>
       <div class="add-goal-row">
         <input type="text" id="goalNameInp" placeholder="Goal name">
-        <input type="number" id="goalAmtInp" placeholder="Target Rs" inputmode="decimal" style="max-width:110px">
+        <input type="number" id="goalAmtInp" placeholder="Target" inputmode="decimal" style="max-width:110px">
         <button class="small-btn primary" id="btnAddGoal">Add</button>
       </div>
     </div>
   </div>
 
   <div id="settingsTab" style="display:none">
+    <div class="card">
+      <div class="section-title">Currency</div>
+      <div class="settings-row">
+        <div><div class="settings-label">Display Currency</div><div class="settings-sub">Change symbol shown in app</div></div>
+        <select id="settingsCurrency" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;color:#e2e8f0;font-size:13px;outline:none"></select>
+      </div>
+    </div>
     <div class="card">
       <div class="section-title">Security</div>
       <div class="settings-row">
