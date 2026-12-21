@@ -19,11 +19,15 @@
     const q = (document.getElementById('filterSearch').value || '').toLowerCase().trim();
     const fType = document.getElementById('filterType').value;
     const fAcc = document.getElementById('filterAccount').value;
+    const fFrom = document.getElementById('filterFrom').value;
+    const fTo = document.getElementById('filterTo').value;
 
     let filtered = [...MT.txns].sort((a,b) => (b.date||'').localeCompare(a.date||'') || (b.id||0)-(a.id||0));
     if(q) filtered = filtered.filter(t => (t.category||'').toLowerCase().includes(q) || (t.note||'').toLowerCase().includes(q));
     if(fType) filtered = filtered.filter(t => t.type === fType);
     if(fAcc) filtered = filtered.filter(t => t.account === fAcc || t.toAccount === fAcc);
+    if(fFrom) filtered = filtered.filter(t => (t.date||'') >= fFrom);
+    if(fTo) filtered = filtered.filter(t => (t.date||'') <= fTo);
 
     if(filtered.length === 0){
       list.innerHTML = '<div class="empty">No transactions match.</div>';
@@ -31,7 +35,7 @@
     }
 
     list.innerHTML = filtered.slice(0,200).map(t => {
-      const icon = t.type === 'Income' ? '↓' : t.type === 'Expense' ? '↑' : '⇄';
+      const icon = MT.CATEGORY_ICONS[t.category] || (t.type === 'Income' ? '↓' : t.type === 'Expense' ? '↑' : '⇄');
       const sign = t.type === 'Income' ? '+' : t.type === 'Expense' ? '-' : '';
       let meta = t.account + (t.date ? ' · ' + t.date : '');
       if(t.type === 'Transfer') meta = (t.account + ' → ' + t.toAccount) + (t.date ? ' · ' + t.date : '');
@@ -54,11 +58,11 @@
 
     list.querySelectorAll('.txn-del').forEach(btn => {
       btn.addEventListener('click', () => {
-        if(confirm('Delete this transaction?')){
-          const id = Number(btn.dataset.id);
-          MT.txns = MT.txns.filter(t => t.id !== id);
-          MT.save(); MT.render();
-        }
+        const id = Number(btn.dataset.id);
+        MT.lastDeleted = MT.txns.find(t => t.id === id);
+        MT.txns = MT.txns.filter(t => t.id !== id);
+        MT.save(); MT.render();
+        showUndo('Transaction deleted');
       });
     });
     list.querySelectorAll('.txn-edit').forEach(btn => {
@@ -69,6 +73,30 @@
       });
     });
   };
+
+  function showUndo(msg){
+    const bar = document.getElementById('undoBar');
+    const text = document.getElementById('undoText');
+    if(!bar || !text) return;
+    text.textContent = msg;
+    bar.style.display = 'block';
+    clearTimeout(MT.undoTimer);
+    MT.undoTimer = setTimeout(() => {
+      bar.style.display = 'none';
+      MT.lastDeleted = null;
+    }, 5000);
+  }
+
+  function restoreUndo(){
+    const bar = document.getElementById('undoBar');
+    if(MT.lastDeleted){
+      MT.txns.push(MT.lastDeleted);
+      MT.lastDeleted = null;
+      MT.save(); MT.render();
+    }
+    if(bar) bar.style.display = 'none';
+    clearTimeout(MT.undoTimer);
+  }
 
   MT.renderSpending = function(){
     const byCat = {};
@@ -88,8 +116,9 @@
       const colors = ['#3b82f6','#8b5cf6','#ec4899','#f59e0b','#10b981','#ef4444','#06b6d4','#84cc16','#f97316','#6366f1'];
       chart.innerHTML = entries.map((e,i) => {
         const pct = totalExp > 0 ? (e[1]/totalExp)*100 : 0;
+        const icon = MT.CATEGORY_ICONS[e[0]] || '';
         return '<div class="chart-row">' +
-          '<div class="chart-label">' + MT.esc(e[0]) + '</div>' +
+          '<div class="chart-label">' + icon + ' ' + MT.esc(e[0]) + '</div>' +
           '<div class="chart-bar-bg"><div class="chart-bar" style="width:' + pct.toFixed(1) + '%;background:' + colors[i%colors.length] + '"></div></div>' +
           '<div class="chart-val">' + MT.fmt(e[1]) + '</div>' +
         '</div>';
@@ -142,8 +171,9 @@
       const colors = ['#3b82f6','#8b5cf6','#ec4899','#f59e0b','#10b981','#ef4444','#06b6d4','#84cc16','#f97316','#6366f1'];
       chart.innerHTML = entries.map((e,i) => {
         const pct = total > 0 ? (e[1]/total)*100 : 0;
+        const icon = MT.CATEGORY_ICONS[e[0]] || '';
         return '<div class="chart-row">' +
-          '<div class="chart-label">' + MT.esc(e[0]) + '</div>' +
+          '<div class="chart-label">' + icon + ' ' + MT.esc(e[0]) + '</div>' +
           '<div class="chart-bar-bg"><div class="chart-bar" style="width:' + pct.toFixed(1) + '%;background:' + colors[i%colors.length] + '"></div></div>' +
           '<div class="chart-val">' + MT.fmt(e[1]) + '</div>' +
         '</div>';
@@ -176,9 +206,10 @@
       const pct = b > 0 ? Math.min((s/b)*100, 100) : 0;
       const cls = s > b ? 'over' : (pct > 80 ? 'warn' : '');
       const nums = s > b ? '<span class="over">' + MT.fmt(s) + ' / ' + MT.fmt(b) + '</span>' : MT.fmt(s) + ' / ' + MT.fmt(b);
+      const icon = MT.CATEGORY_ICONS[c] || '';
       return '<div class="budget-row">' +
         '<div class="budget-head">' +
-          '<div class="budget-name">' + MT.esc(c) + '</div>' +
+          '<div class="budget-name">' + icon + ' ' + MT.esc(c) + '</div>' +
           '<div class="budget-nums">' + nums + '</div>' +
         '</div>' +
         '<div class="budget-bar-bg"><div class="budget-bar ' + cls + '" style="width:' + pct.toFixed(1) + '%"></div></div>' +
@@ -223,7 +254,7 @@
         } else if(act === 'add'){
           const v = prompt('Add amount to "' + name + '" (' + MT.getCurrencyObj().symbol + '):');
           if(v !== null && !isNaN(parseFloat(v))){
-            MT.goals[name].saved += parseFloat(v);
+            MT.goals[name].saved += Math.round(parseFloat(v)*100)/100;
             MT.save(); MT.render();
           }
         }
@@ -232,32 +263,34 @@
   };
 
   MT.updateSettingsUI = function(){
-    const hasPin = !!localStorage.getItem('moneyTrackerPIN');
-    const t = document.getElementById('togglePin');
-    if(t) t.classList.toggle('on', hasPin);
-    const row = document.getElementById('pinManageRow');
-    if(row) row.style.display = hasPin ? 'block' : 'none';
     const sc = document.getElementById('settingsCurrency');
     if(sc && sc.value !== MT.currency) sc.value = MT.currency;
   };
 
   MT.setType = function(type){
     MT.currentType = type;
-    document.querySelectorAll('.type-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.type === type);
-    });
+    const typeSel = document.getElementById('inpType');
+    if(typeSel && typeSel.value !== type) typeSel.value = type;
     const catSel = document.getElementById('inpCategory');
-    catSel.innerHTML = MT.CATEGORIES[type].map(c => '<option>' + c + '</option>').join('');
+    const catField = document.getElementById('categoryField');
+    if(type === 'Transfer'){
+      if(catField) catField.style.display = 'none';
+    } else {
+      if(catField) catField.style.display = 'block';
+      catSel.innerHTML = MT.CATEGORIES[type].map(c => '<option>' + c + '</option>').join('');
+    }
     document.getElementById('toAccountField').classList.toggle('show', type === 'Transfer');
+    const al = document.getElementById('amountLabel');
+    if(al) al.textContent = 'Amount (' + MT.getCurrencyObj().symbol + ')';
   };
 
-  MT.openModal = function(){
+  MT.openModal = function(preType){
     MT.editingId = null;
     document.getElementById('modalTitle').textContent = 'Add Transaction';
     document.getElementById('inpAmount').value = '';
     document.getElementById('inpNote').value = '';
     document.getElementById('inpDate').value = MT.todayStr();
-    MT.setType('Expense');
+    MT.setType(preType || 'Expense');
     document.getElementById('modalOverlay').classList.add('open');
   };
 
@@ -281,18 +314,23 @@
   MT.addTransaction = function(){
     const amount = parseFloat(document.getElementById('inpAmount').value);
     if(!amount || amount <= 0){ alert('Enter a valid amount'); return; }
-    const cat = document.getElementById('inpCategory').value;
+    const rounded = Math.round(amount * 100) / 100;
     const acc = document.getElementById('inpAccount').value;
+    const typeSel = document.getElementById('inpType');
+    const type = typeSel ? typeSel.value : MT.currentType;
     let toAcc = null;
-    if(MT.currentType === 'Transfer'){
+    let cat = 'Transfer';
+    if(type === 'Transfer'){
       toAcc = document.getElementById('inpToAccount').value;
       if(toAcc === acc){ alert('From and To account must be different'); return; }
+    } else {
+      cat = document.getElementById('inpCategory').value;
     }
     const t = {
       id: MT.editingId || Date.now(),
-      type: MT.currentType,
-      amount: amount,
-      category: MT.currentType === 'Transfer' ? 'Transfer' : cat,
+      type: type,
+      amount: rounded,
+      category: cat,
       account: acc,
       toAccount: toAcc,
       date: document.getElementById('inpDate').value || MT.todayStr(),
@@ -336,78 +374,44 @@
     reader.readAsText(file);
   };
 
-  let pinBuffer = '';
-  let pinMode = 'unlock';
-
-  MT.showPinPad = function(){
-    const pad = document.getElementById('pinPad');
-    if(!pad) return;
-    pad.innerHTML = '';
-    const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
-    keys.forEach(k => {
-      const b = document.createElement('button');
-      b.className = 'pin-key' + (k === '' ? ' empty' : '');
-      b.textContent = k;
-      b.type = 'button';
-      if(k !== '') b.addEventListener('click', () => MT.pinKey(k));
-      pad.appendChild(b);
-    });
-  };
-
-  MT.pinKey = function(k){
-    if(k === '⌫'){ pinBuffer = pinBuffer.slice(0,-1); MT.updatePinDots(); return; }
-    if(pinBuffer.length >= 4) return;
-    pinBuffer += k;
-    MT.updatePinDots();
-    if(pinBuffer.length === 4){
-      setTimeout(() => {
-        if(pinMode === 'unlock'){
-          const stored = localStorage.getItem('moneyTrackerPIN');
-          if(pinBuffer === stored){
-            document.getElementById('pinOverlay').classList.remove('show');
-            pinBuffer = '';
-          } else {
-            document.getElementById('pinError').textContent = 'Wrong PIN';
-            pinBuffer = '';
-            MT.updatePinDots();
-          }
-        } else if(pinMode === 'set'){
-          localStorage.setItem('moneyTrackerPIN', pinBuffer);
-          document.getElementById('pinOverlay').classList.remove('show');
-          pinBuffer = '';
-          MT.updateSettingsUI();
-        }
-      }, 150);
-    }
-  };
-
-  MT.updatePinDots = function(){
-    document.querySelectorAll('#pinDots .pin-dot').forEach((d,i) => {
-      d.classList.toggle('filled', i < pinBuffer.length);
-    });
-  };
-
-  MT.promptSetPin = function(){
-    pinBuffer = '';
-    pinMode = 'set';
-    document.getElementById('pinSub').textContent = 'Choose a 4-digit PIN';
-    document.getElementById('pinError').textContent = '';
-    MT.updatePinDots();
-    document.getElementById('pinOverlay').classList.add('show');
-  };
-
   document.addEventListener('DOMContentLoaded', function(){
     const authScreen = document.getElementById('authScreen');
+    const signupScreen = document.getElementById('signupScreen');
     const appContent = document.getElementById('appContent');
-    const fab = document.getElementById('fab');
+    const bottomNav = document.getElementById('bottomNav');
     const rememberBox = document.getElementById('rememberMe');
 
     const signupCur = document.getElementById('signupCurrency');
     const settingsCur = document.getElementById('settingsCurrency');
-    populateCurrencySelect(signupCur, true);
+    populateCurrencySelect(signupCur, false);
     populateCurrencySelect(settingsCur, false);
     if(signupCur) signupCur.value = 'NPR';
     if(settingsCur) settingsCur.value = 'NPR';
+
+    const signupTerms = document.getElementById('signupTerms');
+    const btnSignup = document.getElementById('btnSignup');
+    if(signupTerms && btnSignup){
+      btnSignup.disabled = true;
+      btnSignup.style.opacity = '0.5';
+      signupTerms.addEventListener('change', () => {
+        btnSignup.disabled = !signupTerms.checked;
+        btnSignup.style.opacity = signupTerms.checked ? '1' : '0.5';
+      });
+    }
+
+    document.getElementById('goToSignup').addEventListener('click', e => {
+      e.preventDefault();
+      authScreen.style.display = 'none';
+      signupScreen.style.display = 'block';
+      document.getElementById('signupError').textContent = '';
+    });
+
+    document.getElementById('goToLogin').addEventListener('click', e => {
+      e.preventDefault();
+      signupScreen.style.display = 'none';
+      authScreen.style.display = 'block';
+      document.getElementById('authError').textContent = '';
+    });
 
     if(settingsCur){
       settingsCur.addEventListener('change', () => {
@@ -416,6 +420,20 @@
         MT.render();
       });
     }
+
+    document.getElementById('btnTheme').addEventListener('click', () => {
+      document.body.classList.toggle('light');
+      const isLight = document.body.classList.contains('light');
+      localStorage.setItem('moneyTrackerTheme', isLight ? 'light' : 'dark');
+      document.getElementById('btnTheme').textContent = isLight ? '☀️' : '🌙';
+    });
+
+    if(localStorage.getItem('moneyTrackerTheme') === 'light'){
+      document.body.classList.add('light');
+      document.getElementById('btnTheme').textContent = '☀️';
+    }
+
+    document.getElementById('btnUndo').addEventListener('click', restoreUndo);
 
     async function setAuthPersistence(){
       const remember = rememberBox ? rememberBox.checked : true;
@@ -433,82 +451,183 @@
       try{
         await setAuthPersistence();
         await auth.signInWithEmailAndPassword(email, pass);
-      }catch(e){ document.getElementById('authError').textContent = e.message; }
+        localStorage.setItem('moneyTrackerLastActive', Date.now().toString());
+      }catch(e){
+        document.getElementById('authError').textContent = 'Invalid username/password';
+      }
     });
 
     document.getElementById('btnSignup').addEventListener('click', async () => {
-      const email = document.getElementById('authEmail').value.trim();
-      const pass = document.getElementById('authPassword').value;
-      const chosenCur = signupCur ? signupCur.value : '';
-      document.getElementById('authError').textContent = '';
-      if(!chosenCur){
-        document.getElementById('authError').textContent = 'Please choose your currency';
+      if(!signupTerms.checked){
+        document.getElementById('signupError').textContent = 'You must agree to Terms & Conditions';
         return;
       }
+      const name = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('signupEmail').value.trim();
+      const pass = document.getElementById('signupPassword').value;
+      const chosenCur = signupCur ? signupCur.value : '';
+      document.getElementById('signupError').textContent = '';
+      if(!name){ document.getElementById('signupError').textContent = 'Please enter your name'; return; }
+      if(!email){ document.getElementById('signupError').textContent = 'Please enter your email'; return; }
+      if(!pass || pass.length < 6){ document.getElementById('signupError').textContent = 'Password must be at least 6 characters'; return; }
+      if(!chosenCur){ document.getElementById('signupError').textContent = 'Please choose your currency'; return; }
       try{
         await setAuthPersistence();
         const cred = await auth.createUserWithEmailAndPassword(email, pass);
         await db.collection('users').doc(cred.user.uid).set({
+          name: name,
+          email: email,
           txns: [],
           budgets: {},
           goals: {},
-          currency: chosenCur
+          currency: chosenCur,
+          termsAccepted: true
         }, { merge: true });
         MT.currency = chosenCur;
-      }catch(e){ document.getElementById('authError').textContent = e.message; }
+        localStorage.setItem('moneyTrackerLastActive', Date.now().toString());
+      }catch(e){
+        if(e.code === 'auth/email-already-in-use'){
+          document.getElementById('signupError').textContent = 'Email already registered. Please Log In.';
+        } else if(e.code === 'auth/invalid-email'){
+          document.getElementById('signupError').textContent = 'Invalid email address';
+        } else if(e.code === 'auth/weak-password'){
+          document.getElementById('signupError').textContent = 'Password must be at least 6 characters';
+        } else {
+          document.getElementById('signupError').textContent = e.message;
+        }
+      }
     });
 
     document.getElementById('btnLogout').addEventListener('click', () => {
+      localStorage.removeItem('moneyTrackerLastActive');
       auth.signOut();
+    });
+
+    function switchBottomTab(tab){
+      document.querySelectorAll('.bn-item').forEach(x => x.classList.toggle('active', x.dataset.bn === tab));
+      document.getElementById('homeTab').style.display = tab === 'home' ? 'block' : 'none';
+      document.getElementById('statementTab').style.display = tab === 'statement' ? 'block' : 'none';
+      document.getElementById('statsTab').style.display = tab === 'stats' ? 'block' : 'none';
+      document.getElementById('profileTab').style.display = tab === 'profile' ? 'block' : 'none';
+    }
+
+    document.querySelectorAll('.bn-item').forEach(item => {
+      item.addEventListener('click', () => switchBottomTab(item.dataset.bn));
+    });
+
+    const fab = document.getElementById('fab');
+    const bnPopup = document.getElementById('bnPopup');
+    fab.addEventListener('click', () => {
+      const open = bnPopup.classList.toggle('open');
+      fab.textContent = open ? '×' : '+';
+      fab.classList.toggle('active-menu', open);
+    });
+
+    document.querySelectorAll('.bn-pop-item').forEach(item => {
+      item.addEventListener('click', () => {
+        bnPopup.classList.remove('open');
+        fab.textContent = '+';
+        fab.classList.remove('active-menu');
+        MT.openModal(item.dataset.quick);
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if(bnPopup.classList.contains('open') && !e.target.closest('.bn-center')){
+        bnPopup.classList.remove('open');
+        fab.textContent = '+';
+        fab.classList.remove('active-menu');
+      }
+    });
+
+    function touchActive(){
+      if(MT.user) localStorage.setItem('moneyTrackerLastActive', Date.now().toString());
+    }
+    ['click','keydown','touchstart','scroll'].forEach(ev => {
+      document.addEventListener(ev, touchActive, {passive:true});
+    });
+
+    function checkTimeout(){
+      if(MT.user){
+        const last = Number(localStorage.getItem('moneyTrackerLastActive') || 0);
+        if(last && Date.now() - last > 5 * 60 * 1000){
+          localStorage.removeItem('moneyTrackerLastActive');
+          auth.signOut();
+        }
+      }
+    }
+    setInterval(checkTimeout, 10000);
+    document.addEventListener('visibilitychange', () => {
+      if(document.visibilityState === 'visible') checkTimeout();
     });
 
     auth.onAuthStateChanged(async (user) => {
       if(user){
+        const last = Number(localStorage.getItem('moneyTrackerLastActive') || 0);
+        if(last && Date.now() - last > 5 * 60 * 1000){
+          localStorage.removeItem('moneyTrackerLastActive');
+          auth.signOut();
+          return;
+        }
+        localStorage.setItem('moneyTrackerLastActive', Date.now().toString());
         MT.user = user;
         authScreen.style.display = 'none';
+        signupScreen.style.display = 'none';
         appContent.style.display = 'block';
-        fab.style.display = 'flex';
+        bottomNav.style.display = 'flex';
         const ue = document.getElementById('userEmail');
         if(ue) ue.textContent = user.email;
 
         await MT.load();
         if(settingsCur) settingsCur.value = MT.currency;
-        MT.showPinPad();
         document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
 
-        document.getElementById('fab').addEventListener('click', MT.openModal);
         document.getElementById('btnCancel').addEventListener('click', MT.closeModal);
         document.getElementById('btnSave').addEventListener('click', MT.addTransaction);
         document.getElementById('modalOverlay').addEventListener('click', e => {
           if(e.target === e.currentTarget) MT.closeModal();
         });
-        document.querySelectorAll('.type-btn').forEach(b => {
-          b.addEventListener('click', () => MT.setType(b.dataset.type));
-        });
-        document.querySelectorAll('.tab').forEach(tab => {
+        const typeSel = document.getElementById('inpType');
+        if(typeSel){
+          typeSel.addEventListener('change', () => {
+            MT.setType(typeSel.value);
+          });
+        }
+        document.querySelectorAll('.sub-tab').forEach(tab => {
           tab.addEventListener('click', () => {
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
             tab.classList.add('active');
-            const name = tab.dataset.tab;
-            document.getElementById('transactionsTab').style.display = name === 'transactions' ? 'block' : 'none';
-            document.getElementById('spendingTab').style.display = name === 'spending' ? 'block' : 'none';
-            document.getElementById('incomeTab').style.display = name === 'income' ? 'block' : 'none';
-            document.getElementById('budgetTab').style.display = name === 'budget' ? 'block' : 'none';
-            document.getElementById('goalsTab').style.display = name === 'goals' ? 'block' : 'none';
-            document.getElementById('settingsTab').style.display = name === 'settings' ? 'block' : 'none';
+            const sub = tab.dataset.sub;
+            document.getElementById('subSpending').style.display = sub === 'spending' ? 'block' : 'none';
+            document.getElementById('subIncome').style.display = sub === 'income' ? 'block' : 'none';
+            document.getElementById('subBudget').style.display = sub === 'budget' ? 'block' : 'none';
+            document.getElementById('subGoals').style.display = sub === 'goals' ? 'block' : 'none';
+          });
+        });
+        document.querySelectorAll('.range-tab').forEach(tab => {
+          tab.addEventListener('click', () => {
+            document.querySelectorAll('.range-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            MT.range = tab.dataset.range;
+            MT.render();
           });
         });
 
-        ['filterSearch','filterType','filterAccount'].forEach(id => {
+        ['filterSearch','filterType','filterAccount','filterFrom','filterTo'].forEach(id => {
           document.getElementById(id).addEventListener('input', MT.renderTransactions);
           document.getElementById(id).addEventListener('change', MT.renderTransactions);
+        });
+        document.getElementById('btnClearDates').addEventListener('click', () => {
+          document.getElementById('filterFrom').value = '';
+          document.getElementById('filterTo').value = '';
+          MT.renderTransactions();
         });
 
         document.getElementById('btnSetBudget').addEventListener('click', () => {
           const cat = document.getElementById('budgetCatSel').value;
           const amt = parseFloat(document.getElementById('budgetAmtInp').value);
           if(!amt || amt <= 0){ alert('Enter valid budget'); return; }
-          MT.budgets[cat] = amt;
+          MT.budgets[cat] = Math.round(amt*100)/100;
           document.getElementById('budgetAmtInp').value = '';
           MT.save(); MT.render();
         });
@@ -517,25 +636,12 @@
           const name = document.getElementById('goalNameInp').value.trim();
           const amt = parseFloat(document.getElementById('goalAmtInp').value);
           if(!name || !amt || amt <= 0){ alert('Enter goal name and target'); return; }
-          MT.goals[name] = {target: amt, saved: 0};
+          MT.goals[name] = {target: Math.round(amt*100)/100, saved: 0};
           document.getElementById('goalNameInp').value = '';
           document.getElementById('goalAmtInp').value = '';
           MT.save(); MT.render();
         });
 
-        document.getElementById('togglePin').addEventListener('click', () => {
-          const has = !!localStorage.getItem('moneyTrackerPIN');
-          if(has){
-            if(confirm('Disable PIN lock?')){
-              localStorage.removeItem('moneyTrackerPIN');
-              MT.updateSettingsUI();
-            }
-          } else {
-            MT.promptSetPin();
-          }
-        });
-
-        document.getElementById('btnChangePin').addEventListener('click', MT.promptSetPin);
         document.getElementById('btnExport').addEventListener('click', MT.exportData);
         document.getElementById('btnImport').addEventListener('click', () => document.getElementById('importFile').click());
         document.getElementById('importFile').addEventListener('change', e => {
@@ -550,19 +656,15 @@
           }
         });
 
-        if(localStorage.getItem('moneyTrackerPIN')){
-          pinMode = 'unlock';
-          pinBuffer = '';
-          document.getElementById('pinSub').textContent = 'Enter your 4-digit PIN';
-          document.getElementById('pinError').textContent = '';
-          MT.updatePinDots();
-          document.getElementById('pinOverlay').classList.add('show');
+        if('serviceWorker' in navigator){
+          navigator.serviceWorker.register('sw.js').catch(()=>{});
         }
       } else {
         MT.user = null;
         authScreen.style.display = 'block';
+        signupScreen.style.display = 'none';
         appContent.style.display = 'none';
-        fab.style.display = 'none';
+        bottomNav.style.display = 'none';
       }
     });
   });

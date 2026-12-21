@@ -12,9 +12,16 @@
   const db = firebase.firestore();
 
   const CATEGORIES = {
-    Income: ['Salary','Freelance','Business','Gift','Other Income'],
+    Income: ['Personal','Salary','Freelance','Business','Gift','Other Income'],
     Expense: ['Groceries','Eating Out','Transport','Rent','Utilities','Health','Shopping','Entertainment','Education','Misc'],
     Transfer: ['Transfer']
+  };
+
+  const CATEGORY_ICONS = {
+    'Personal':'👤','Salary':'💼','Freelance':'🧑‍💻','Business':'🏢','Gift':'🎁','Other Income':'💰',
+    'Groceries':'🛒','Eating Out':'🍔','Transport':'🚌','Rent':'🏠','Utilities':'💡',
+    'Health':'🏥','Shopping':'🛍️','Entertainment':'🎬','Education':'📚','Misc':'📦',
+    'Transfer':'⇄'
   };
 
   const CURRENCIES = [
@@ -162,7 +169,7 @@
     {code:'AED', symbol:'د.إ', name:'UAE Dirham'},
     {code:'GBP', symbol:'£', name:'British Pound'},
     {code:'UYU', symbol:'$U', name:'Uruguayan Peso'},
-    {code:'UZS', symbol:'so\'m', name:'Uzbekistani Som'},
+    {code:'UZS', symbol:"so'm", name:'Uzbekistani Som'},
     {code:'VUV', symbol:'VT', name:'Vanuatu Vatu'},
     {code:'VES', symbol:'Bs.', name:'Venezuelan Bolívar'},
     {code:'VND', symbol:'₫', name:'Vietnamese Đồng'},
@@ -173,6 +180,7 @@
   const MT = {};
   window.MT = MT;
   MT.CATEGORIES = CATEGORIES;
+  MT.CATEGORY_ICONS = CATEGORY_ICONS;
   MT.CURRENCIES = CURRENCIES;
   MT.txns = [];
   MT.budgets = {};
@@ -181,6 +189,9 @@
   MT.currentType = 'Expense';
   MT.editingId = null;
   MT.user = null;
+  MT.range = 'month';
+  MT.lastDeleted = null;
+  MT.undoTimer = null;
 
   MT.getCurrencyObj = function(){
     return CURRENCIES.find(c => c.code === MT.currency) || CURRENCIES.find(c => c.code === 'NPR') || CURRENCIES[0];
@@ -188,7 +199,7 @@
 
   MT.fmt = function(n){
     const c = MT.getCurrencyObj();
-    const num = Number(n || 0);
+    const num = Math.round((Number(n) || 0) * 100) / 100;
     return c.symbol + ' ' + num.toLocaleString('en-IN', {maximumFractionDigits: 2});
   };
 
@@ -197,6 +208,13 @@
     return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   };
   MT.monthStr = function(){ return MT.todayStr().slice(0,7); };
+  MT.yearStr = function(){ return MT.todayStr().slice(0,4); };
+  MT.weekStartStr = function(){
+    const now = new Date();
+    const d = new Date(now);
+    d.setDate(now.getDate() - now.getDay());
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  };
   MT.esc = function(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   };
@@ -245,6 +263,18 @@
     return bal;
   };
 
+  MT.inSelectedRange = function(t){
+    if(!t.date) return false;
+    if(MT.range === 'all') return true;
+    if(MT.range === 'year') return t.date.slice(0,4) === MT.yearStr();
+    if(MT.range === 'week'){
+      const start = MT.weekStartStr();
+      const today = MT.todayStr();
+      return t.date >= start && t.date <= today;
+    }
+    return t.date.slice(0,7) === MT.monthStr();
+  };
+
   MT.render = function(){
     if(!document.getElementById('netWorth')) return;
     const bal = MT.calcBalances();
@@ -256,7 +286,7 @@
     document.getElementById('balSavings').textContent = MT.fmt(bal.Savings);
     const vals = [bal.Cash, bal.Online, bal.Savings];
     ['balCash','balOnline','balSavings'].forEach((id,i)=>{
-      document.getElementById(id).className = 'val' + (vals[i] < 0 ? 'neg' : '');
+      document.getElementById(id).className = 'val' + (vals[i] < 0 ? ' neg' : '');
     });
 
     const badge = document.getElementById('currencyBadge');
@@ -267,6 +297,7 @@
 
     let income = 0, expense = 0;
     MT.txns.forEach(t => {
+      if(!MT.inSelectedRange(t)) return;
       const a = Number(t.amount)||0;
       if(t.type === 'Income') income += a;
       if(t.type === 'Expense') expense += a;
@@ -277,6 +308,20 @@
     document.getElementById('netSaved').textContent = MT.fmt(saved);
     document.getElementById('netSaved').className = 'num ' + (saved >= 0 ? 'green' : 'red');
     document.getElementById('savingsRate').textContent = (income > 0 ? Math.round((saved/income)*100) : 0) + '%';
+
+    const today = MT.todayStr();
+    const startWeekStr = MT.weekStartStr();
+    let todayNet = 0, weekNet = 0;
+    MT.txns.forEach(t => {
+      const a = Number(t.amount)||0;
+      const signed = t.type === 'Income' ? a : (t.type === 'Expense' ? -a : 0);
+      if(t.date === today) todayNet += signed;
+      if(t.date && t.date >= startWeekStr && t.date <= today) weekNet += signed;
+    });
+    const tn = document.getElementById('todayNet');
+    const wn = document.getElementById('weekNet');
+    if(tn) tn.textContent = MT.fmt(todayNet);
+    if(wn) wn.textContent = MT.fmt(weekNet);
 
     MT.renderTransactions();
     MT.renderSpending();
