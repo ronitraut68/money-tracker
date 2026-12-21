@@ -27,12 +27,17 @@
   MT.editingId = null;
   MT.user = null;
 
-  MT.fmt = function(n){ return 'Rs ' + Math.round(n).toLocaleString('en-IN'); };
+  MT.fmt = function(n){
+    return 'Rs ' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits: 2});
+  };
+
   MT.todayStr = function(){
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   };
+
   MT.monthStr = function(){ return MT.todayStr().slice(0,7); };
+
   MT.esc = function(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   };
