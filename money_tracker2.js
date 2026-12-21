@@ -133,12 +133,61 @@
       if(t.type === 'Income') byMonth[m].income += Number(t.amount)||0;
       if(t.type === 'Expense') byMonth[m].expense += Number(t.amount)||0;
     });
-    const months = Object.keys(byMonth).sort().reverse();
+
+    const mbChart = document.getElementById('monthlyBarChart');
+    if(mbChart){
+      const months = Object.keys(byMonth).sort().slice(-6);
+      if(months.length === 0){
+        mbChart.innerHTML = '<div class="empty">No data yet.</div>';
+      } else {
+        const maxVal = Math.max(...months.map(m => Math.max(byMonth[m].income, byMonth[m].expense)), 1);
+        mbChart.innerHTML = months.map(m => {
+          const incPct = (byMonth[m].income / maxVal) * 100;
+          const expPct = (byMonth[m].expense / maxVal) * 100;
+          return '<div style="margin-bottom:12px">' +
+            '<div style="font-size:11px;color:#94a3b8;margin-bottom:4px">' + m + '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">' +
+              '<span style="font-size:10px;color:#4ade80;width:45px">In</span>' +
+              '<div class="chart-bar-bg"><div class="chart-bar" style="width:' + incPct.toFixed(1) + '%;background:#4ade80"></div></div>' +
+              '<span style="font-size:11px;font-weight:600;width:65px;text-align:right">' + MT.fmt(byMonth[m].income) + '</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px">' +
+              '<span style="font-size:10px;color:#f87171;width:45px">Out</span>' +
+              '<div class="chart-bar-bg"><div class="chart-bar" style="width:' + expPct.toFixed(1) + '%;background:#f87171"></div></div>' +
+              '<span style="font-size:11px;font-weight:600;width:65px;text-align:right">' + MT.fmt(byMonth[m].expense) + '</span>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+
+    const stChart = document.getElementById('savingsTrendChart');
+    if(stChart){
+      const months = Object.keys(byMonth).sort().slice(-6);
+      if(months.length === 0){
+        stChart.innerHTML = '<div class="empty">No data yet.</div>';
+      } else {
+        const nets = months.map(m => byMonth[m].income - byMonth[m].expense);
+        const maxAbs = Math.max(...nets.map(Math.abs), 1);
+        stChart.innerHTML = months.map((m,i) => {
+          const val = nets[i];
+          const pct = (Math.abs(val) / maxAbs) * 100;
+          const col = val >= 0 ? '#10b981' : '#f87171';
+          return '<div class="chart-row">' +
+            '<div class="chart-label">' + m + '</div>' +
+            '<div class="chart-bar-bg"><div class="chart-bar" style="width:' + pct.toFixed(1) + '%;background:' + col + '"></div></div>' +
+            '<div class="chart-val">' + MT.fmt(val) + '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+
+    const monthsList = Object.keys(byMonth).sort().reverse();
     const ms = document.getElementById('monthlySummary');
-    if(months.length === 0){
+    if(monthsList.length === 0){
       ms.innerHTML = '<div class="empty">No data yet.</div>';
     } else {
-      ms.innerHTML = months.map(m => {
+      ms.innerHTML = monthsList.map(m => {
         const d = byMonth[m];
         const saved = d.income - d.expense;
         return '<div class="txn">' +
@@ -374,12 +423,44 @@
     reader.readAsText(file);
   };
 
-  document.addEventListener('DOMContentLoaded', function(){
+  function shakeBox(el){
+    if(!el) return;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  }
+
+  function switchAuthTab(tab){
     const authScreen = document.getElementById('authScreen');
     const signupScreen = document.getElementById('signupScreen');
+    const slider = document.getElementById('pillSlider');
+    const btns = document.querySelectorAll('.auth-pill-btn');
+    if(tab === 'signup'){
+      authScreen.style.display = 'none';
+      signupScreen.style.display = 'block';
+      document.getElementById('signupError').textContent = '';
+      if(slider) slider.classList.add('right');
+      btns.forEach(b => b.classList.toggle('active', b.dataset.authTab === 'signup'));
+    } else {
+      signupScreen.style.display = 'none';
+      authScreen.style.display = 'block';
+      document.getElementById('authError').textContent = '';
+      if(slider) slider.classList.remove('right');
+      btns.forEach(b => b.classList.toggle('active', b.dataset.authTab === 'login'));
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    const splash = document.getElementById('splashScreen');
+    const authWrapper = document.getElementById('authWrapper');
     const appContent = document.getElementById('appContent');
     const bottomNav = document.getElementById('bottomNav');
     const rememberBox = document.getElementById('rememberMe');
+
+    setTimeout(() => {
+      if(splash) splash.classList.add('hide');
+      setTimeout(() => { if(splash) splash.style.display = 'none'; }, 500);
+    }, 1200);
 
     const signupCur = document.getElementById('signupCurrency');
     const settingsCur = document.getElementById('settingsCurrency');
@@ -392,25 +473,13 @@
     const btnSignup = document.getElementById('btnSignup');
     if(signupTerms && btnSignup){
       btnSignup.disabled = true;
-      btnSignup.style.opacity = '0.5';
       signupTerms.addEventListener('change', () => {
         btnSignup.disabled = !signupTerms.checked;
-        btnSignup.style.opacity = signupTerms.checked ? '1' : '0.5';
       });
     }
 
-    document.getElementById('goToSignup').addEventListener('click', e => {
-      e.preventDefault();
-      authScreen.style.display = 'none';
-      signupScreen.style.display = 'block';
-      document.getElementById('signupError').textContent = '';
-    });
-
-    document.getElementById('goToLogin').addEventListener('click', e => {
-      e.preventDefault();
-      signupScreen.style.display = 'none';
-      authScreen.style.display = 'block';
-      document.getElementById('authError').textContent = '';
+    document.querySelectorAll('[data-auth-tab]').forEach(btn => {
+      btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
     });
 
     if(settingsCur){
@@ -435,31 +504,80 @@
 
     document.getElementById('btnUndo').addEventListener('click', restoreUndo);
 
-    async function setAuthPersistence(){
-      const remember = rememberBox ? rememberBox.checked : true;
-      await auth.setPersistence(
-        remember
-          ? firebase.auth.Auth.Persistence.LOCAL
-          : firebase.auth.Auth.Persistence.SESSION
-      );
+    // ALWAYS SESSION PERSISTENCE (logout on browser close)
+    auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
+
+    function typeValue(el, val, delay){
+      if(!el || !val) return;
+      el.value = '';
+      let i = 0;
+      const timer = setInterval(() => {
+        if(i < val.length){
+          el.value += val[i];
+          i++;
+        } else {
+          clearInterval(timer);
+        }
+      }, delay);
     }
+    const savedEmail = localStorage.getItem('moneyTrackerSavedEmail');
+    const savedPass = localStorage.getItem('moneyTrackerSavedPass');
+    if(savedEmail && savedPass){
+      rememberBox.checked = true;
+      setTimeout(() => {
+        typeValue(document.getElementById('authEmail'), savedEmail, 30);
+        typeValue(document.getElementById('authPassword'), savedPass, 30);
+      }, 600);
+    }
+
+    document.getElementById('forgotPasswordLink').addEventListener('click', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      if(!email){
+        document.getElementById('authError').textContent = '⚠️ Enter your email above first';
+        shakeBox(document.getElementById('loginBox'));
+        return;
+      }
+      try{
+        await auth.sendPasswordResetEmail(email);
+        document.getElementById('authError').textContent = '';
+        alert('Password reset email sent to ' + email);
+      }catch(err){
+        document.getElementById('authError').textContent = '⚠️ Could not send reset email';
+        shakeBox(document.getElementById('loginBox'));
+      }
+    });
 
     document.getElementById('btnLogin').addEventListener('click', async () => {
       const email = document.getElementById('authEmail').value.trim();
       const pass = document.getElementById('authPassword').value;
       document.getElementById('authError').textContent = '';
+      const btn = document.getElementById('btnLogin');
       try{
-        await setAuthPersistence();
         await auth.signInWithEmailAndPassword(email, pass);
-        localStorage.setItem('moneyTrackerLastActive', Date.now().toString());
+        if(rememberBox && rememberBox.checked){
+          localStorage.setItem('moneyTrackerSavedEmail', email);
+          localStorage.setItem('moneyTrackerSavedPass', pass);
+        } else {
+          localStorage.removeItem('moneyTrackerSavedEmail');
+          localStorage.removeItem('moneyTrackerSavedPass');
+        }
+        btn.innerHTML = '<span>✓</span>';
+        btn.classList.add('success');
+        setTimeout(() => {
+          btn.innerHTML = '<span>Sign in</span> <span class="btn-arrow">→</span>';
+          btn.classList.remove('success');
+        }, 1000);
       }catch(e){
-        document.getElementById('authError').textContent = 'Invalid username/password';
+        document.getElementById('authError').textContent = '⚠️ Invalid username/password';
+        shakeBox(document.getElementById('loginBox'));
       }
     });
 
     document.getElementById('btnSignup').addEventListener('click', async () => {
       if(!signupTerms.checked){
-        document.getElementById('signupError').textContent = 'You must agree to Terms & Conditions';
+        document.getElementById('signupError').textContent = '⚠️ You must agree to Terms & Conditions';
+        shakeBox(document.getElementById('signupBox'));
         return;
       }
       const name = document.getElementById('signupName').value.trim();
@@ -467,12 +585,11 @@
       const pass = document.getElementById('signupPassword').value;
       const chosenCur = signupCur ? signupCur.value : '';
       document.getElementById('signupError').textContent = '';
-      if(!name){ document.getElementById('signupError').textContent = 'Please enter your name'; return; }
-      if(!email){ document.getElementById('signupError').textContent = 'Please enter your email'; return; }
-      if(!pass || pass.length < 6){ document.getElementById('signupError').textContent = 'Password must be at least 6 characters'; return; }
-      if(!chosenCur){ document.getElementById('signupError').textContent = 'Please choose your currency'; return; }
+      if(!name){ document.getElementById('signupError').textContent = '⚠️ Please enter your name'; shakeBox(document.getElementById('signupBox')); return; }
+      if(!email){ document.getElementById('signupError').textContent = '⚠️ Please enter your email'; shakeBox(document.getElementById('signupBox')); return; }
+      if(!pass || pass.length < 6){ document.getElementById('signupError').textContent = '⚠️ Password must be at least 6 characters'; shakeBox(document.getElementById('signupBox')); return; }
+      const btn = document.getElementById('btnSignup');
       try{
-        await setAuthPersistence();
         const cred = await auth.createUserWithEmailAndPassword(email, pass);
         await db.collection('users').doc(cred.user.uid).set({
           name: name,
@@ -484,23 +601,32 @@
           termsAccepted: true
         }, { merge: true });
         MT.currency = chosenCur;
-        localStorage.setItem('moneyTrackerLastActive', Date.now().toString());
+        btn.innerHTML = '<span>✓</span>';
+        btn.classList.add('success');
       }catch(e){
-        if(e.code === 'auth/email-already-in-use'){
-          document.getElementById('signupError').textContent = 'Email already registered. Please Log In.';
-        } else if(e.code === 'auth/invalid-email'){
-          document.getElementById('signupError').textContent = 'Invalid email address';
-        } else if(e.code === 'auth/weak-password'){
-          document.getElementById('signupError').textContent = 'Password must be at least 6 characters';
-        } else {
-          document.getElementById('signupError').textContent = e.message;
-        }
+        let msg = '⚠️ Something went wrong';
+        if(e.code === 'auth/email-already-in-use') msg = '⚠️ Email already registered. Please Sign In.';
+        else if(e.code === 'auth/invalid-email') msg = '⚠️ Invalid email address';
+        else if(e.code === 'auth/weak-password') msg = '⚠️ Password must be at least 6 characters';
+        document.getElementById('signupError').textContent = msg;
+        shakeBox(document.getElementById('signupBox'));
       }
     });
 
     document.getElementById('btnLogout').addEventListener('click', () => {
-      localStorage.removeItem('moneyTrackerLastActive');
       auth.signOut();
+    });
+
+    document.getElementById('btnDeleteAccount').addEventListener('click', async () => {
+      if(!confirm('Delete your account and ALL data permanently? This cannot be undone.')) return;
+      if(!MT.user) return;
+      try{
+        await db.collection('users').doc(MT.user.uid).delete();
+        await MT.user.delete();
+        alert('Account deleted.');
+      }catch(e){
+        alert('Please log out and log in again, then try deleting account. (' + e.message + ')');
+      }
     });
 
     function switchBottomTab(tab){
@@ -540,45 +666,90 @@
       }
     });
 
-    function touchActive(){
-      if(MT.user) localStorage.setItem('moneyTrackerLastActive', Date.now().toString());
-    }
-    ['click','keydown','touchstart','scroll'].forEach(ev => {
-      document.addEventListener(ev, touchActive, {passive:true});
-    });
-
-    function checkTimeout(){
-      if(MT.user){
-        const last = Number(localStorage.getItem('moneyTrackerLastActive') || 0);
-        if(last && Date.now() - last > 5 * 60 * 1000){
-          localStorage.removeItem('moneyTrackerLastActive');
-          auth.signOut();
-        }
+    // Pull to refresh
+    let ptrStartY = 0;
+    let ptrPulling = false;
+    const ptr = document.getElementById('ptrIndicator');
+    const ptrText = document.getElementById('ptrText');
+    function onTouchStart(e){
+      if(window.scrollY === 0 && MT.user){
+        ptrStartY = e.touches[0].clientY;
+        ptrPulling = true;
       }
     }
-    setInterval(checkTimeout, 10000);
-    document.addEventListener('visibilitychange', () => {
-      if(document.visibilityState === 'visible') checkTimeout();
+    function onTouchMove(e){
+      if(!ptrPulling) return;
+      const dy = e.touches[0].clientY - ptrStartY;
+      if(dy > 0){
+        const dist = Math.min(dy * 0.5, 80);
+        ptr.style.opacity = '1';
+        ptr.style.transform = 'translateY(' + dist + 'px)';
+        ptrText.textContent = dist >= 60 ? 'Release to refresh' : 'Pull to refresh';
+      }
+    }
+    function onTouchEnd(){
+      if(!ptrPulling) return;
+      ptrPulling = false;
+      const currentTransform = ptr.style.transform;
+      const match = currentTransform.match(/translateY\(([0-9.]+)px\)/);
+      const dist = match ? parseFloat(match[1]) : 0;
+      if(dist >= 60){
+        ptr.style.transform = 'translateY(56px)';
+        ptrText.textContent = 'Refreshing...';
+        MT.load().then(() => {
+          setTimeout(() => {
+            ptr.style.opacity = '0';
+            ptr.style.transform = 'translateY(-64px)';
+          }, 500);
+        });
+      } else {
+        ptr.style.opacity = '0';
+        ptr.style.transform = 'translateY(-64px)';
+      }
+    }
+    document.addEventListener('touchstart', onTouchStart, {passive:true});
+    document.addEventListener('touchmove', onTouchMove, {passive:true});
+    document.addEventListener('touchend', onTouchEnd, {passive:true});
+
+    // Retry pending save when online
+    window.addEventListener('online', () => {
+      if(MT.retryPendingSave) MT.retryPendingSave();
+    });
+
+    // PWA Install Banner
+    let deferredPrompt = null;
+    const installBanner = document.getElementById('installBanner');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if(installBanner && !localStorage.getItem('moneyTrackerInstallDismissed')){
+        installBanner.style.display = 'flex';
+      }
+    });
+    document.getElementById('btnInstallPwa').addEventListener('click', async () => {
+      if(deferredPrompt){
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      }
+      if(installBanner) installBanner.style.display = 'none';
+    });
+    document.getElementById('btnDismissInstall').addEventListener('click', () => {
+      if(installBanner) installBanner.style.display = 'none';
+      localStorage.setItem('moneyTrackerInstallDismissed', '1');
     });
 
     auth.onAuthStateChanged(async (user) => {
       if(user){
-        const last = Number(localStorage.getItem('moneyTrackerLastActive') || 0);
-        if(last && Date.now() - last > 5 * 60 * 1000){
-          localStorage.removeItem('moneyTrackerLastActive');
-          auth.signOut();
-          return;
-        }
-        localStorage.setItem('moneyTrackerLastActive', Date.now().toString());
         MT.user = user;
-        authScreen.style.display = 'none';
-        signupScreen.style.display = 'none';
+        authWrapper.style.display = 'none';
         appContent.style.display = 'block';
         bottomNav.style.display = 'flex';
         const ue = document.getElementById('userEmail');
         if(ue) ue.textContent = user.email;
 
         await MT.load();
+        if(MT.retryPendingSave) MT.retryPendingSave();
         if(settingsCur) settingsCur.value = MT.currency;
         document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
 
@@ -661,10 +832,10 @@
         }
       } else {
         MT.user = null;
-        authScreen.style.display = 'block';
-        signupScreen.style.display = 'none';
+        authWrapper.style.display = 'flex';
         appContent.style.display = 'none';
         bottomNav.style.display = 'none';
+        switchAuthTab('login');
       }
     });
   });

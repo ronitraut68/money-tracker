@@ -239,12 +239,28 @@
 
   MT.save = function(){
     if(!MT.user) return;
-    db.collection('users').doc(MT.user.uid).set({
+    const payload = {
       txns: MT.txns,
       budgets: MT.budgets,
       goals: MT.goals,
       currency: MT.currency
-    }, { merge: true }).catch(e => console.error("Save error", e));
+    };
+    db.collection('users').doc(MT.user.uid).set(payload, { merge: true }).catch(e => {
+      console.error("Save error", e);
+      localStorage.setItem('moneyTrackerPendingSave', JSON.stringify(payload));
+    });
+  };
+
+  MT.retryPendingSave = function(){
+    if(!MT.user) return;
+    const raw = localStorage.getItem('moneyTrackerPendingSave');
+    if(!raw) return;
+    try{
+      const payload = JSON.parse(raw);
+      db.collection('users').doc(MT.user.uid).set(payload, { merge: true }).then(() => {
+        localStorage.removeItem('moneyTrackerPendingSave');
+      }).catch(()=>{});
+    }catch(e){}
   };
 
   MT.calcBalances = function(){
