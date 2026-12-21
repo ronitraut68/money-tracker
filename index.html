@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<title>Money Tracker</title>
+<link rel="stylesheet" href="money_tracker.css">
+</head>
+<body>
+
+<div id="authScreen">
+  <div class="auth-box">
+    <h1>💰 Money Tracker</h1>
+    <p>Sign in to sync your data across devices</p>
+    <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
+    <input type="password" id="authPassword" placeholder="Password (min 6 chars)" autocomplete="current-password">
+    <label class="remember-row">
+      <input type="checkbox" id="rememberMe" checked>
+      <span>Remember me on this device</span>
+    </label>
+    <button class="auth-primary" id="btnLogin">Log In</button>
+    <button class="auth-secondary" id="btnSignup">Create Account</button>
+    <div class="auth-error" id="authError"></div>
+  </div>
+</div>
+
+<div class="pin-overlay" id="pinOverlay">
+  <div class="pin-title">🔒 Enter PIN</div>
+  <div class="pin-sub" id="pinSub">Enter your 4-digit PIN</div>
+  <div class="pin-dots" id="pinDots">
+    <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+  </div>
+  <div class="pin-pad" id="pinPad"></div>
+  <div class="pin-error" id="pinError"></div>
+</div>
+
+<div class="app" id="appContent" style="display:none">
+  <h1>💰 Money Tracker</h1>
+  <div class="sub" id="todayDate"></div>
+
+  <div class="user-bar">
+    <span id="userEmail">-</span>
+    <button class="logout-btn" id="btnLogout">Log Out</button>
+  </div>
+
+  <div class="card balance-main">
+    <div class="balance-label">Total Net Worth</div>
+    <div class="balance-amount" id="netWorth">Rs 0</div>
+    <div class="accounts">
+      <div class="acc-item"><div class="name">Cash</div><div class="val" id="balCash">0</div></div>
+      <div class="acc-item"><div class="name">Bank</div><div class="val" id="balBank">0</div></div>
+      <div class="acc-item"><div class="name">eSewa</div><div class="val" id="balEsewa">0</div></div>
+      <div class="acc-item"><div class="name">Savings</div><div class="val" id="balSavings">0</div></div>
+      <div class="acc-item" style="grid-column:span 2"><div class="name">Binance (USD)</div><div class="val" id="balBinance">$0</div></div>
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="lbl">Total Income</div><div class="num green" id="totalIncome">Rs 0</div></div>
+    <div class="stat"><div class="lbl">Expenses</div><div class="num red" id="totalExpense">Rs 0</div></div>
+    <div class="stat"><div class="lbl">Saved</div><div class="num green" id="netSaved">Rs 0</div></div>
+    <div class="stat"><div class="lbl">Savings Rate</div><div class="num" id="savingsRate">0%</div></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="section-title">Income Breakdown</div>
+    <div class="income-breakdown">
+      <div class="ib"><div class="lbl">💼 Personal</div><div class="val" id="incPersonal">Rs 0</div></div>
+      <div class="ib"><div class="lbl">🏪 Shop (Father)</div><div class="val" id="incShop">Rs 0</div></div>
+      <div class="ib"><div class="lbl">📱 Online Payments</div><div class="val" id="incOnline">Rs 0</div></div>
+      <div class="ib"><div class="lbl">💵 Other</div><div class="val" id="incOther">Rs 0</div></div>
+    </div>
+  </div>
+
+  <div class="tabs" style="margin-top:16px">
+    <div class="tab active" data-tab="transactions">Transactions</div>
+    <div class="tab" data-tab="spending">Spending</div>
+    <div class="tab" data-tab="income">Income</div>
+    <div class="tab" data-tab="budget">Budget</div>
+    <div class="tab" data-tab="goals">Goals</div>
+    <div class="tab" data-tab="settings">Settings</div>
+  </div>
+
+  <div id="transactionsTab">
+    <div class="card">
+      <div class="section-title">Filter</div>
+      <div class="filter-row">
+        <input class="filter-input" id="filterSearch" placeholder="Search category/note...">
+        <select class="filter-select" id="filterType">
+          <option value="">All Types</option>
+          <option value="Income">Income</option>
+          <option value="Expense">Expense</option>
+          <option value="Transfer">Transfer</option>
+        </select>
+        <select class="filter-select" id="filterAccount">
+          <option value="">All Accounts</option>
+          <option>Cash</option><option>Bank</option><option>eSewa</option><option>Savings</option><option>Binance</option>
+        </select>
+      </div>
+      <div class="section-title">Transactions</div>
+      <div id="txnList"></div>
+    </div>
+  </div>
+
+  <div id="spendingTab" style="display:none">
+    <div class="card">
+      <div class="section-title">Spending by Category</div>
+      <div class="chart-wrap" id="spendChart"></div>
+    </div>
+    <div class="card">
+      <div class="section-title">Monthly Summary</div>
+      <div id="monthlySummary"></div>
+    </div>
+  </div>
+
+  <div id="incomeTab" style="display:none">
+    <div class="card">
+      <div class="section-title">Income by Source</div>
+      <div class="chart-wrap" id="incomeChart"></div>
+    </div>
+    <div class="card">
+      <div class="section-title">Shop Profit (This Month)</div>
+      <div id="shopProfit"></div>
+    </div>
+    <div class="card">
+      <div class="section-title">Income by Category</div>
+      <div id="incomeCatList"></div>
+    </div>
+  </div>
+
+  <div id="budgetTab" style="display:none">
+    <div class="card">
+      <div class="section-title">Monthly Budgets</div>
+      <div id="budgetList"></div>
+      <div class="add-goal-row" style="margin-top:16px">
+        <select id="budgetCatSel" style="flex:1;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px;color:#e2e8f0;font-size:13px;outline:none"></select>
+        <input type="number" id="budgetAmtInp" placeholder="Budget Rs" inputmode="decimal">
+        <button class="small-btn primary" id="btnSetBudget">Set</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="goalsTab" style="display:none">
+    <div class="card">
+      <div class="section-title">Savings Goals</div>
+      <div id="goalsList"></div>
+      <div class="add-goal-row">
+        <input type="text" id="goalNameInp" placeholder="Goal name">
+        <input type="number" id="goalAmtInp" placeholder="Target Rs" inputmode="decimal" style="max-width:110px">
+        <button class="small-btn primary" id="btnAddGoal">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsTab" style="display:none">
+    <div class="card">
+      <div class="section-title">Security</div>
+      <div class="settings-row">
+        <div><div class="settings-label">PIN Lock</div><div class="settings-sub">Require PIN to open app</div></div>
+        <div class="toggle" id="togglePin"></div>
+      </div>
+      <div id="pinManageRow" style="display:none;padding-top:12px">
+        <button class="small-btn primary" id="btnChangePin" style="width:100%">Change PIN</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title">Backup</div>
+      <div class="settings-row">
+        <div><div class="settings-label">Export Data</div><div class="settings-sub">Download JSON backup</div></div>
+        <button class="small-btn primary" id="btnExport">Export</button>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label">Import Data</div><div class="settings-sub">Restore from JSON backup</div></div>
+        <button class="small-btn" id="btnImport">Import</button>
+        <input type="file" id="importFile" accept=".json" style="display:none">
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label" style="color:#f87171">Reset All Data</div><div class="settings-sub">Delete everything, cannot undo</div></div>
+        <button class="small-btn danger" id="btnReset">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="fab" id="fab" style="display:none">+</button>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">Add Transaction</h2>
+    <div class="type-toggle">
+      <div class="type-btn income" data-type="Income">Income</div>
+      <div class="type-btn expense active" data-type="Expense">Expense</div>
+      <div class="type-btn transfer" data-type="Transfer">Transfer</div>
+    </div>
+    <div class="field"><label>Amount</label><input type="number" id="inpAmount" inputmode="decimal" placeholder="0"></div>
+
+    <div class="field" id="incomeSourceField" style="display:none">
+      <label>Income Source</label>
+      <select id="inpIncomeSource">
+        <option value="Personal">💼 Personal</option>
+        <option value="Shop">🏪 Shop (Father's Shop)</option>
+        <option value="Online">📱 Online Payment (from others)</option>
+        <option value="Other">💵 Other</option>
+      </select>
+    </div>
+
+    <div class="field" id="categoryField"><label>Category</label><select id="inpCategory"></select></div>
+    <div class="field"><label>Account</label>
+      <select id="inpAccount">
+        <option>Cash</option>
+        <option>Bank</option>
+        <option>eSewa</option>
+        <option>Savings</option>
+        <option>Binance</option>
+      </select>
+    </div>
+    <div class="field to-account" id="toAccountField"><label>To Account</label>
+      <select id="inpToAccount">
+        <option>Cash</option>
+        <option>Bank</option>
+        <option>eSewa</option>
+        <option>Savings</option>
+        <option>Binance</option>
+      </select>
+    </div>
+    <div class="field"><label>Date</label><input type="date" id="inpDate"></div>
+    <div class="field"><label>Note (optional)</label><input type="text" id="inpNote" placeholder="e.g. Lunch with friends"></div>
+    <div class="btn-row">
+      <button class="btn btn-cancel" id="btnCancel">Cancel</button>
+      <button class="btn btn-primary" id="btnSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="money_tracker1.js"></script>
+<script src="money_tracker2.js"></script>
+</body>
+</html>
