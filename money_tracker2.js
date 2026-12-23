@@ -2,6 +2,7 @@
   const MT = window.MT;
   const auth = firebase.auth();
   const db = firebase.firestore();
+  let deleteMode = false;
 
   function populateCurrencySelect(sel, includeDefault){
     if(!sel) return;
@@ -51,7 +52,7 @@
         '<div style="display:flex;align-items:center">' +
           '<div class="txn-amt ' + t.type.toLowerCase() + '">' + sign + MT.fmt(Number(t.amount)||0) + '</div>' +
           '<button class="txn-edit" data-id="' + t.id + '">✎</button>' +
-          '<button class="txn-del" data-id="' + t.id + '">✕</button>' +
+          (deleteMode ? '<button class="txn-del" data-id="' + t.id + '">✕</button>' : '') +
         '</div>' +
       '</div>';
     }).join('');
@@ -504,7 +505,6 @@
 
     document.getElementById('btnUndo').addEventListener('click', restoreUndo);
 
-    // ALWAYS SESSION PERSISTENCE (logout on browser close)
     auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
 
     function typeValue(el, val, delay){
@@ -629,6 +629,21 @@
       }
     });
 
+    document.getElementById('btnDeleteMode').addEventListener('click', () => {
+      deleteMode = !deleteMode;
+      const btn = document.getElementById('btnDeleteMode');
+      if(deleteMode){
+        btn.textContent = '✓ Done';
+        btn.classList.remove('danger');
+        btn.classList.add('primary');
+      } else {
+        btn.textContent = '🗑️ Delete Mode';
+        btn.classList.remove('primary');
+        btn.classList.add('danger');
+      }
+      MT.renderTransactions();
+    });
+
     function switchBottomTab(tab){
       document.querySelectorAll('.bn-item').forEach(x => x.classList.toggle('active', x.dataset.bn === tab));
       document.getElementById('homeTab').style.display = tab === 'home' ? 'block' : 'none';
@@ -666,7 +681,6 @@
       }
     });
 
-    // Pull to refresh
     let ptrStartY = 0;
     let ptrPulling = false;
     const ptr = document.getElementById('ptrIndicator');
@@ -711,12 +725,10 @@
     document.addEventListener('touchmove', onTouchMove, {passive:true});
     document.addEventListener('touchend', onTouchEnd, {passive:true});
 
-    // Retry pending save when online
     window.addEventListener('online', () => {
       if(MT.retryPendingSave) MT.retryPendingSave();
     });
 
-    // PWA Install Banner
     let deferredPrompt = null;
     const installBanner = document.getElementById('installBanner');
     window.addEventListener('beforeinstallprompt', (e) => {
